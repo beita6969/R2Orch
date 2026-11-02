@@ -4,6 +4,8 @@
 
 ### Self-play on self-chosen tasks, skills withdrawn once internalized, zero skills at deployment
 
+<a href="https://arxiv.org/abs/2610.22740"><img src="https://img.shields.io/badge/arXiv-2610.22740-b31b1b" alt="R²Orch paper on arXiv"></a>
+<a href="https://huggingface.co/papers/2610.22740"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Paper-Page-FFD21E" alt="R²Orch Hugging Face Paper Page"></a>
 <a href="https://huggingface.co/beita6969/R2Orch-9b"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Model-FFD21E" alt="Hugging Face model R2Orch-9b"></a>
 <a href="https://huggingface.co/datasets/beita6969/R2Orch-Dataset"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Dataset-FFD21E" alt="Hugging Face dataset R2Orch-Dataset"></a>
 
@@ -131,7 +133,7 @@ All models are Qwen3.5-9B: the frozen base serves the Workers and the skill revi
 ## Installation
 
 ```bash
-git clone <repository URL> R2Orch
+git clone https://github.com/beita6969/R2Orch.git R2Orch
 cd R2Orch
 pip install -e ".[train,serve,ads]"
 ```
@@ -242,6 +244,21 @@ Settings of the paper (`configs/r2orch.toml` and `train.sh`):
 | Director update | GRPO with clip (0.2, 0.28), KL anchor 0.005, Worker-cost weight lambda = 0.005 |
 | Learning rate | 1e-5 for both adapters |
 | Sampling temperature | Director 1.0, Proposer 1.0, Workers 0.3 |
+
+## Citation
+
+If you use R²Orch, please cite the paper:
+
+```bibtex
+@article{zhang2026r2orch,
+  title = {{R²Orch}: Recursive Self-Improvement for Agent Orchestration via Self-Play within a Skill-Internalization Loop},
+  author = {Zhang, Mingda and Huang, Yun and Huang, Qiang and Li, Yanjin and Qian, Rui and Zhao, Qichao and Shen, Tiesunlong and Zhao, Na and Wang, Jian and Tang, Xiaoying},
+  journal = {arXiv preprint arXiv:2610.22740},
+  year = {2026},
+  doi = {10.48550/arXiv.2610.22740},
+  url = {https://arxiv.org/abs/2610.22740}
+}
+```
 
 ## License
 
