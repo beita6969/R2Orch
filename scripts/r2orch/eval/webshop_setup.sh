@@ -7,12 +7,14 @@
 #
 # Requirements: R2ORCH_DATA_ROOT; Python 3.8 (WEBSHOP_PYTHON, default python3.8); Java 11 (JAVA_HOME, or java on
 # PATH); git and curl.  The full product file is 5.5 GB; the simulator parses it into memory, and the search-engine
-# build writes the products a second time and four Lucene indexes, so the full set needs tens of GB of memory and
-# disk.  The data come from the pinned copy named in data/r2orch/test/ood/SOURCES.json (same revision) and are
-# checked by sha256.
+# build writes the products a second time and four Lucene indexes.  Measured on our installation of the full set:
+# 17 GB of memory at the peak of the build, 19 GB of disk with the interpreter, 8 minutes of building after the
+# download, and 15 GB of memory for the running service.  The data come from the pinned copy named in
+# data/r2orch/test/ood/SOURCES.json (same revision) and are checked by sha256.
 # Result: $R2ORCH_DATA_ROOT/webshop/WebShop (simulator, data/, search_engine/indexes*) and
-# $R2ORCH_DATA_ROOT/envs/webshop (interpreter).  A second run keeps an existing search index (WEBSHOP_REBUILD=1
-# builds it again).  Start the environment with scripts/r2orch/eval/webshop_serve.sh.
+# $R2ORCH_DATA_ROOT/envs/webshop (interpreter).  A second run keeps the search index when it was built from the
+# same product set or from the full one (WEBSHOP_REBUILD=1 builds it again).  Start the environment with
+# scripts/r2orch/eval/webshop_serve.sh.
 set -euo pipefail
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
@@ -37,13 +39,11 @@ VENV="$R2ORCH_DATA_ROOT/envs/webshop"
 
 case "$PRODUCTS" in
   all)
-    INDEX=indexes
     FILES=(
       "items_shuffle.json 2ef591d65df3af89e972ab72468eb82cbf124d876552d9f3678667edd620a6c8"
       "items_ins_v2.json 1d36af476bdb8f82a5da62bd8acdabe54cd8de2fa84010d37da5c4890feb447e"
     ) ;;
   1000)
-    INDEX=indexes_1k
     FILES=(
       "items_shuffle_1000.json 30a4765c3a327af72d9a9a95a6b2486d516f0fa1d3ecd83681901ce82a21b269"
       "items_ins_v2_1000.json f88a36314a397b53b3d9c3fa5878e5f7b26d35019a51ec83fbedeca61a948f6f"
@@ -100,13 +100,18 @@ if [[ "$PRODUCTS" == all ]]; then
     "$SOURCE/web_agent_site/utils.py"
 fi
 
-# Search index, as in the upstream setup.sh.
+# Search index, as in the upstream setup.sh: one build indexes the product files selected above and writes all
+# four indexes, so the index of the full set is complete only after a build from the full set.  indexes.built
+# names the product set of the last finished build.
 cd "$SOURCE/search_engine"
-if [[ "${WEBSHOP_REBUILD:-0}" == 1 || -z "$(ls -A "$INDEX" 2>/dev/null)" ]]; then
+BUILT="$(cat indexes.built 2>/dev/null || true)"
+if [[ "${WEBSHOP_REBUILD:-0}" == 1 || ( "$BUILT" != all && "$BUILT" != "$PRODUCTS" ) ]]; then
+  : >indexes.built
   mkdir -p resources resources_100 resources_1k resources_100k indexes
   export PATH="$VENV/bin:$PATH"
   python convert_product_file_format.py
   bash run_indexing.sh
+  echo "$PRODUCTS" >indexes.built
 fi
 
 echo "WebShop is ready in $SOURCE (revision $REVISION, products: $PRODUCTS)."
