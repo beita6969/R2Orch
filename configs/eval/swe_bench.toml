@@ -1,0 +1,22 @@
+# SWE-Bench Verified: settings of the official SWE-bench Docker harness
+# (python -m swebench.harness.run_evaluation), read by scripts/r2orch/eval/swe_bench.py.
+# An instance is Resolved only if every FAIL_TO_PASS and every PASS_TO_PASS test passes.
+
+[harness]
+# pip install swebench==3.0.9 (tag v3.0.9 of github.com/SWE-bench/SWE-bench); needs a running Docker daemon.
+version = "3.0.9"
+dataset_name = "princeton-nlp/SWE-bench_Verified"
+split = "test"
+# Official instance images (swebench/sweb.eval.x86_64.<instance>) are pulled from Docker Hub.
+# An empty namespace builds the images locally from the harness's own specifications instead.
+namespace = "swebench"
+instance_image_tag = "latest"
+cache_level = "env"
+max_workers = 4
+# Seconds allowed for the tests of one instance inside its container (the harness default).
+timeout_s = 1800
+open_file_limit = 4096
+
+[tasks]
+# The 128 test instances (field source_id = SWE-Bench instance id), relative to the repository root.
+file = "data/r2orch/test/ood/swe_bench_verified.jsonl"

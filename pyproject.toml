@@ -16,6 +16,8 @@ serve = ["vllm>=0.27,<0.28"]
 ads = ["scikit-learn>=1.4"]
 # scripts/r2orch/build_ood.py (the SWE-Bench and WebShop parts also read large JSON files incrementally with ijson)
 data = ["pyarrow>=15", "ijson>=3"]
+# scripts/r2orch/eval/score_answers.py: the MATH-Hard answer check.
+eval = ["math-verify[antlr4_13_2]==0.8.0"]
 # Installed in the separate ALFWorld interpreter (r2orch.paths.alfworld_python), see README.md.
 alfworld = ["alfworld>=0.4.2", "pyyaml", "textworld[pddl]>=1.6.1"]
 

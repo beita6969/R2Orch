@@ -111,6 +111,8 @@ configs/curriculum/r2orch.toml      curriculum profile
 configs/skills/seed_cards.json      seed skills (18 cards)
 configs/mock/                       offline check: tiny pool, mock models
 scripts/r2orch/                     training, services; analysis/ for the paper's analyses
+scripts/r2orch/eval/                test scoring: answers, SWE-Bench harness launcher, WebShop environment
+configs/eval/swe_bench.toml         settings of the official SWE-bench Docker harness
 data/r2orch/train/                  training pool (6,154 tasks)
 data/r2orch/heldout/                held-out set of the training curves (190 tasks)
 data/r2orch/test/iid/               IID test sets (670 tasks)
@@ -207,8 +209,8 @@ python scripts/r2orch/build_ood.py env --raw raw --download                     
 python scripts/r2orch/check_disjoint.py                                                    # training vs IID and OOD tests
 ```
 
-The OOD files are test data only; this repository does not ship their scorers (MATH-Hard needs a math-equivalence
-check, SWE-Bench its harness, WebShop its environment).
+The scorers of all test sets, the launcher of the SWE-Bench harness and the WebShop environment are described under
+[Evaluation](#evaluation).
 
 **Disjointness.** `check_disjoint.py` compares every held-out and test task with every training task of any type, and
 every test task with every held-out task: the normalized question text (exact, and near-duplicates by 5-word-shingle
@@ -244,6 +246,66 @@ Settings of the paper (`configs/r2orch.toml` and `train.sh`):
 | Director update | GRPO with clip (0.2, 0.28), KL anchor 0.005, Worker-cost weight lambda = 0.005 |
 | Learning rate | 1e-5 for both adapters |
 | Sampling temperature | Director 1.0, Proposer 1.0, Workers 0.3 |
+
+## Evaluation
+
+`scripts/r2orch/eval/` scores the test sets. Every command below prints its usage with `--help`.
+
+**Answers** (question answering, multiple choice, math, MBPP+). The predictions file has one line per task,
+`{"task_id": ..., "output": <the answer the graph submitted>}`; a task without a line scores 0.
+
+```bash
+pip install -e ".[eval]"
+python scripts/r2orch/eval/score_answers.py --tasks data/r2orch/test/ood/musique.jsonl --predictions pred.jsonl
+```
+
+| Benchmark | Rule |
+| --- | --- |
+| HotpotQA, NQ-Open | answer exact match, the reward used in training (`r2orch.benchmark_scoring`) |
+| MedQA, GPQA Diamond | the option letter of the reply equals the correct letter |
+| AIME | the integer of the reply equals the reference |
+| MBPP+ | all tests pass (`--python`: the EvalPlus interpreter) |
+| TriviaQA, MuSiQue | exact match with the answer or one of its aliases after the benchmark authors' normalization |
+| MATH-Hard | the submitted expression is equivalent to the reference by Math-Verify 0.8.0 (LaTeX parsing, strict comparison); a submission that still contains prose is not accepted (`math_hard.py`) |
+
+ALFWorld success is the result of the environment episode (`r2orch.alfworld`).
+
+**SWE-Bench Verified.** Patches are scored by the official SWE-bench Docker harness
+(`swebench.harness.run_evaluation`): each patch is applied in the official image of its instance and the
+repository's tests run inside the container. `configs/eval/swe_bench.toml` holds the harness settings (package
+version, dataset, image namespace, workers, time limit per instance). The predictions file is the harness's own
+format, one line per instance: `{"instance_id": ..., "model_name_or_path": ..., "model_patch": "<unified diff>"}`.
+
+```bash
+pip install swebench==3.0.9                                              # the version pinned in the configuration; needs Docker
+python scripts/r2orch/eval/swe_bench.py run --predictions predictions.jsonl --out summary.json
+python scripts/r2orch/eval/swe_bench.py score --predictions predictions.jsonl    # score an existing run again
+```
+
+An instance is **Resolved** only if the patch applies and every `FAIL_TO_PASS` and every `PASS_TO_PASS` test passes,
+as judged by the harness (its `RESOLVED_FULL` status). An instance with no prediction, an empty patch, or no harness
+report (the patch does not apply, the tests cannot run or exceed the time limit) is not resolved. The reported rate
+is resolved / 128. The script checks that each report was produced for the patch of the predictions file (a new
+set of patches needs a new `--run-id`), and it stops instead of printing a rate if no submitted patch has a report.
+
+**WebShop.** The environment is the official simulator code at a pinned revision with the full product set, in its
+own Python 3.8 interpreter (it needs Java 11 for the search index). The product data are fetched from the pinned
+copy named in `data/r2orch/test/ood/SOURCES.json` (same revision) and checked by sha256:
+
+```bash
+scripts/r2orch/eval/webshop_setup.sh                                     # simulator, interpreter, data (sha256-checked), search index
+scripts/r2orch/eval/webshop_serve.sh runs/eval/webshop/episodes.jsonl    # environment service on port 18020
+python scripts/r2orch/eval/webshop_score.py --episodes runs/eval/webshop/episodes.jsonl
+```
+
+The service starts the episode of a test task (`POST /episodes {"task_id": "webshop/test-384"}`), executes
+`search[...]` and `click[...]` actions (`POST /episodes/<id>/step`) and logs every finished episode. One task may
+take at most **16 environment actions**, shared by all agents of the graph: every submitted action counts,
+including `click[Buy Now]` and actions the page does not offer, and a task has one episode per run (one episode
+log holds one run). A task **succeeds** only if a product is bought within the limit and the reward the
+environment returns for the purchase equals 1. An episode that reaches the limit without a purchase, or a task
+with no finished episode, has reward 0. At start-up the service checks that the simulator's goal of every test
+task is the task of `data/r2orch/test/ood/webshop.jsonl` (same product, same instruction).
 
 ## Citation
 
