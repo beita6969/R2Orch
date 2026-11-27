@@ -21,6 +21,8 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
 fi
 
 : "${R2ORCH_DATA_ROOT:?set R2ORCH_DATA_ROOT}"
+# The WebShop interpreter must not see packages of another Python (for example the training environment's).
+unset PYTHONPATH PYTHONHOME
 REVISION=64fa2a5c15c7daa698b9ac93f5bb5437b634c9bd
 MIRROR=https://huggingface.co/datasets/YWZBrandon/webshop-data/resolve/ce990fff5aee388db2706f07820c578ab68e0453
 PRODUCTS="${WEBSHOP_PRODUCTS:-all}"
@@ -59,13 +61,15 @@ git -C "$SOURCE" checkout --quiet -- web_agent_site/utils.py
 git -C "$SOURCE" checkout --quiet "$REVISION"
 
 # The simulator's pinned requirements, without the packages the text environment never imports (the unpinned web
-# demo and download tools, the test tools) and with the two additions it needs to import today: faiss for
-# pyserini, and a Werkzeug that still matches the pinned Flask 2.1.  --prefer-binary keeps the unpinned
-# dependencies of the 2022 pins on their last releases with Python 3.8 wheels instead of compiling newer ones.
+# demo and download tools, the test tools) and with the additions it needs to import today: faiss for pyserini,
+# a Werkzeug that still matches the pinned Flask 2.1, and a typing_extensions that the pinned spaCy 3.3 (pydantic
+# 1.8) still imports with.  --prefer-binary keeps the unpinned dependencies of the 2022 pins on their last
+# releases with Python 3.8 wheels instead of compiling newer ones.
 [[ -x "$VENV/bin/python" ]] || "$PYTHON" -m venv "$VENV"
 "$VENV/bin/python" -m pip install --upgrade pip
 grep -v -E '^(gradio|gdown|pytest|requests_mock|env==|train==)' "$SOURCE/requirements.txt" >"$SOURCE/requirements.text_env.txt"
-"$VENV/bin/python" -m pip install --prefer-binary -r "$SOURCE/requirements.text_env.txt" faiss-cpu "Werkzeug<3"
+"$VENV/bin/python" -m pip install --prefer-binary -r "$SOURCE/requirements.text_env.txt" faiss-cpu "Werkzeug<3" \
+  "typing_extensions<4.6"
 # The simulator's goal module loads this spaCy model when it is imported.
 "$VENV/bin/python" -m spacy download en_core_web_sm
 

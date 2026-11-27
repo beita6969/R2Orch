@@ -16,6 +16,8 @@ if [[ $# -ne 1 || "$1" == "-h" || "$1" == "--help" ]]; then
 fi
 
 : "${R2ORCH_DATA_ROOT:?set R2ORCH_DATA_ROOT}"
+# The WebShop interpreter must not see packages of another Python (for example the training environment's).
+unset PYTHONPATH PYTHONHOME
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 exec "$R2ORCH_DATA_ROOT/envs/webshop/bin/python" "$SCRIPTS/webshop_env.py" \
