@@ -16,8 +16,13 @@ if [[ $# -ne 1 || "$1" == "-h" || "$1" == "--help" ]]; then
 fi
 
 : "${R2ORCH_DATA_ROOT:?set R2ORCH_DATA_ROOT}"
-# The WebShop interpreter must not see packages of another Python (for example the training environment's).
+# The WebShop interpreter must not see packages or libraries of another Python (for example the training
+# environment's): a library directory inside another site-packages is searched before this environment's own.
 unset PYTHONPATH PYTHONHOME
+if [[ -n "${LD_LIBRARY_PATH:-}" ]]; then
+  LD_LIBRARY_PATH="$(tr ':' '\n' <<<"$LD_LIBRARY_PATH" | grep -v -E '/(site|dist)-packages/' | paste -sd: - || true)"
+  export LD_LIBRARY_PATH
+fi
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 exec "$R2ORCH_DATA_ROOT/envs/webshop/bin/python" "$SCRIPTS/webshop_env.py" \

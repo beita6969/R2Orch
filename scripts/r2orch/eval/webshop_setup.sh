@@ -21,8 +21,13 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
 fi
 
 : "${R2ORCH_DATA_ROOT:?set R2ORCH_DATA_ROOT}"
-# The WebShop interpreter must not see packages of another Python (for example the training environment's).
+# The WebShop interpreter must not see packages or libraries of another Python (for example the training
+# environment's): a library directory inside another site-packages is searched before this environment's own.
 unset PYTHONPATH PYTHONHOME
+if [[ -n "${LD_LIBRARY_PATH:-}" ]]; then
+  LD_LIBRARY_PATH="$(tr ':' '\n' <<<"$LD_LIBRARY_PATH" | grep -v -E '/(site|dist)-packages/' | paste -sd: - || true)"
+  export LD_LIBRARY_PATH
+fi
 REVISION=64fa2a5c15c7daa698b9ac93f5bb5437b634c9bd
 MIRROR=https://huggingface.co/datasets/YWZBrandon/webshop-data/resolve/ce990fff5aee388db2706f07820c578ab68e0453
 PRODUCTS="${WEBSHOP_PRODUCTS:-all}"
